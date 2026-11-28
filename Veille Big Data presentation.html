@@ -104,8 +104,9 @@ aside.notes{display:none}
 .s-title h1{font-size:104px;line-height:.98;margin-top:70px;max-width:1000px}
 .s-title h1 em{font-weight:400;font-style:italic;color:#D9D3C4}
 .s-title .sub{font-size:27px;line-height:1.45;color:var(--on-night-2);max-width:820px;margin-top:30px}
-.s-title .who{position:absolute;left:110px;bottom:84px;display:flex;gap:56px;font-size:18px;color:var(--on-night-2)}
-.s-title .who b{display:block;color:var(--on-night);font-weight:600;font-size:20px;margin-top:4px}
+.s-title .who{position:absolute;left:110px;bottom:78px;font-size:17px;color:var(--on-night-2)}
+.s-title .who .names{display:grid;grid-template-columns:repeat(3,auto);gap:12px 48px;margin-top:14px;justify-content:start}
+.s-title .who .names span{color:var(--on-night);font-weight:600;font-size:21px;white-space:nowrap}
 .s-title .art{position:absolute;right:70px;top:150px;width:620px;height:560px}
 
 /* 2 roadmap */
@@ -400,9 +401,11 @@ table.cmp{width:100%;border-collapse:separate;border-spacing:0;margin:auto 0;fon
   </svg>
 
   <div class="who r" style="--i:4">
-    <div>Presented by<b>Your names here</b></div>
-    <div>Module<b>ENVS</b></div>
-    <div>Academic year<b>2026 – 2027</b></div>
+    Presented by
+    <div class="names">
+      <span>Younes Lemmouchi</span><span>Ramzy Ait Dris</span><span>Chiheb Ali Chiheb</span>
+      <span>Ahmed Allali</span><span>Gaham Ibrahim</span><span>Rayan Bendifallah</span>
+    </div>
   </div>
   <aside class="notes">Open with the image of a radar: veille is about spotting the weak signal (the green dot) in a flood of noise. Introduce yourselves and the topic.</aside>
 </section>
