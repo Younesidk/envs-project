@@ -1,0 +1,987 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Outils de veille &amp; d’analyse Big Data — ENVS 2026–2027</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet">
+<style>
+:root{
+  --paper:#F6F3EC; --card:#FCFBF7; --rule:#E3DED2; --rule-2:#D3CCBC;
+  --ink:#151A23; --ink-2:#454C5B; --muted:#7B8191;
+  --night:#121826; --night-2:#1C2434; --night-rule:#2C3548; --on-night:#EEEAE0; --on-night-2:#A9AFBD;
+  /* layer palette — validated (light, surface #F6F3EC): all six checks pass */
+  --c1:#00927E; /* Collect  */
+  --c2:#2F5BD3; /* Store & process */
+  --c3:#C27A00; /* Analyse */
+  --c4:#B4318A; /* Visualise & diffuse */
+  --alert:#C2410C;
+  --serif:"Fraunces", Georgia, "Times New Roman", serif;
+  --sans:"Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --mono:"JetBrains Mono", Consolas, "Courier New", monospace;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;background:#0B0F17;overflow:hidden}
+body{font-family:var(--sans);color:var(--ink);-webkit-font-smoothing:antialiased}
+
+/* ---------- stage & scaling ---------- */
+.stage{position:fixed;inset:0;overflow:hidden}
+.deck{width:1600px;height:900px;position:absolute;left:50%;top:50%;transform-origin:center center;transform:translate(-50%,-50%)}
+.slide{position:absolute;inset:0;background:var(--paper);overflow:hidden;
+  opacity:0;visibility:hidden;transition:opacity .45s ease, visibility 0s linear .45s;
+  padding:78px 100px 96px;display:flex;flex-direction:column}
+.slide.active{opacity:1;visibility:visible;transition:opacity .45s ease, visibility 0s}
+.slide.dark{background:var(--night);color:var(--on-night)}
+
+/* reveal animation */
+.slide .r{opacity:0;transform:translateY(14px)}
+.slide.active .r{animation:rise .6s cubic-bezier(.2,.7,.2,1) forwards;animation-delay:calc(var(--i,0) * 90ms + 120ms)}
+@keyframes rise{to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){
+  .slide.active .r{animation:none;opacity:1;transform:none}
+  .slide{transition:none}
+}
+
+/* ---------- type ---------- */
+.kicker{display:flex;align-items:center;gap:14px;font-size:17px;font-weight:600;color:var(--ink-2);letter-spacing:.01em;margin-bottom:18px}
+.kicker .num{font-family:var(--mono);font-size:15px;color:var(--muted)}
+.kicker .bar{width:34px;height:4px;border-radius:2px;background:var(--ink)}
+.dark .kicker{color:var(--on-night-2)}
+.dark .kicker .bar{background:var(--on-night)}
+h1,h2{font-family:var(--serif);font-weight:600;letter-spacing:-.015em;line-height:1.04}
+h2{font-size:58px;max-width:1250px}
+h2 em{font-style:italic;font-weight:400}
+.lede{font-size:25px;line-height:1.45;color:var(--ink-2);max-width:980px;margin-top:20px}
+.dark .lede{color:var(--on-night-2)}
+.small{font-size:16px;color:var(--muted)}
+.mono{font-family:var(--mono)}
+
+/* footer */
+.foot{position:absolute;left:100px;right:100px;bottom:34px;display:flex;justify-content:space-between;align-items:center;font-size:14px;color:var(--muted)}
+.foot .src{max-width:1150px;line-height:1.4}
+.foot .src a{color:inherit}
+.foot .pg{font-family:var(--mono)}
+.dark .foot{color:var(--on-night-2)}
+
+/* generic cards */
+.grid{display:grid;gap:22px}
+.card{background:var(--card);border:1px solid var(--rule);border-radius:14px;padding:28px 30px;position:relative}
+.card h3{font-size:24px;font-weight:650;letter-spacing:-.01em;margin:14px 0 8px}
+.card p{font-size:20px;line-height:1.5;color:var(--ink-2)}
+.dark .card{background:var(--night-2);border-color:var(--night-rule)}
+.dark .card p{color:var(--on-night-2)}
+.ico{width:44px;height:44px;border-radius:11px;display:grid;place-items:center;background:var(--ink);color:var(--paper)}
+.ico svg{width:24px;height:24px}
+.dot{display:inline-block;width:11px;height:11px;border-radius:50%;flex:none}
+.tag{display:inline-flex;align-items:center;gap:8px;font-size:16px;font-weight:550;padding:7px 13px;border-radius:999px;background:#EDE8DC;color:var(--ink)}
+.tag.ghost{background:transparent;border:1px solid var(--rule-2)}
+.tools{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.tools span{font-size:18px;font-weight:550;padding:8px 13px;border-radius:8px;background:#EFEBE1;color:var(--ink)}
+.tools span.free::after{content:"gratuit";font-family:var(--mono);font-size:11px;font-weight:500;margin-left:7px;color:var(--c1)}
+.layer-strip{position:absolute;left:0;top:22px;bottom:22px;width:5px;border-radius:0 3px 3px 0}
+
+/* ---------- nav chrome ---------- */
+.chrome{position:fixed;left:0;right:0;bottom:0;height:4px;background:rgba(255,255,255,.06);z-index:20}
+.chrome .prog{height:100%;background:#E9E4D8;width:0;transition:width .35s ease}
+.navbtns{position:fixed;right:18px;bottom:16px;display:flex;gap:8px;z-index:21;opacity:.0;transition:opacity .25s}
+body:hover .navbtns{opacity:.85}
+.navbtns button{width:40px;height:40px;border-radius:10px;border:1px solid rgba(255,255,255,.18);background:rgba(18,24,38,.75);color:#EEEAE0;font-size:18px;cursor:pointer;backdrop-filter:blur(6px)}
+.navbtns button:hover{background:rgba(18,24,38,.95)}
+.help{position:fixed;left:18px;bottom:16px;z-index:21;font-size:12.5px;color:#9AA1B0;opacity:0;transition:opacity .25s;font-family:var(--sans)}
+body:hover .help{opacity:.8}
+.notes-panel{position:fixed;left:50%;transform:translateX(-50%);bottom:24px;width:min(980px,92vw);background:rgba(18,24,38,.96);color:#EEEAE0;border:1px solid #2C3548;border-radius:14px;padding:18px 22px;font-size:17px;line-height:1.5;z-index:30;display:none}
+.notes-panel.show{display:block}
+.notes-panel b{font-family:var(--mono);font-size:12px;color:#A9AFBD;display:block;margin-bottom:6px;font-weight:500}
+aside.notes{display:none}
+
+/* ---------- slide-specific ---------- */
+/* 1 title */
+.s-title{padding:90px 110px}
+.s-title .meta{display:flex;gap:12px;flex-wrap:wrap}
+.s-title .meta .tag{background:var(--night-2);color:var(--on-night);border:1px solid var(--night-rule)}
+.s-title h1{font-size:104px;line-height:.98;margin-top:70px;max-width:1000px}
+.s-title h1 em{font-weight:400;font-style:italic;color:#D9D3C4}
+.s-title .sub{font-size:27px;line-height:1.45;color:var(--on-night-2);max-width:820px;margin-top:30px}
+.s-title .who{position:absolute;left:110px;bottom:78px;font-size:17px;color:var(--on-night-2)}
+.s-title .who .names{display:grid;grid-template-columns:repeat(3,auto);gap:12px 48px;margin-top:14px;justify-content:start}
+.s-title .who .names span{color:var(--on-night);font-weight:600;font-size:21px;white-space:nowrap}
+.s-title .art{position:absolute;right:70px;top:150px;width:620px;height:560px}
+
+/* 2 roadmap */
+.road{grid-template-columns:repeat(3,1fr);margin-top:40px;gap:22px;flex:1;align-content:center}
+.road .card{padding:30px 30px 34px;min-height:220px}
+.road .n{font-family:var(--serif);font-size:64px;font-weight:600;color:var(--rule-2);line-height:1}
+.road h3{font-size:27px;margin-top:18px}
+.road p{font-size:19.5px}
+
+/* 3 problem */
+.problem{display:grid;grid-template-columns:1.05fr 1fr;gap:70px;margin-top:20px;flex:1;align-items:center}
+.problem .eq{font-family:var(--serif);font-size:44px;line-height:1.2;font-weight:600;letter-spacing:-.01em}
+.problem .eq .x{color:var(--alert);font-style:italic;font-weight:400}
+.problem .eq .row{display:flex;align-items:center;gap:18px;padding:18px 0;border-bottom:1px solid var(--rule)}
+.problem .eq .row:last-child{border:0}
+.problem .eq .row small{font-family:var(--sans);font-size:18px;font-weight:500;color:var(--muted);letter-spacing:0}
+.pains{display:flex;flex-direction:column;gap:18px}
+.pains .card{display:flex;gap:22px;align-items:flex-start;padding:24px 28px}
+.pains .card h3{margin:0 0 6px;font-size:23px}
+
+/* 4 veille */
+.veille{display:grid;grid-template-columns:1fr 1.15fr;gap:64px;margin-top:20px;flex:1;align-items:center}
+.quote{font-family:var(--serif);font-size:36px;line-height:1.28;font-weight:400;letter-spacing:-.01em;border-left:5px solid var(--ink);padding:6px 0 6px 34px}
+.quote b{font-weight:600}
+.quote cite{display:block;font-family:var(--sans);font-style:normal;font-size:17px;color:var(--muted);margin-top:22px}
+.types{display:grid;grid-template-columns:1fr 1fr;gap:14px;align-content:start}
+.type{display:flex;gap:16px;align-items:center;background:var(--card);border:1px solid var(--rule);border-radius:12px;padding:20px 22px}
+.type .fr{font-weight:650;font-size:21px}
+.type .en{font-size:17px;color:var(--muted);margin-top:2px}
+.type .ico{width:40px;height:40px;background:#EDE8DC;color:var(--ink)}
+.pushpull{display:flex;gap:14px;margin-top:22px}
+.pushpull .tag{font-size:16px}
+
+/* 5 five Vs */
+.vs{grid-template-columns:repeat(5,1fr);margin-top:54px;gap:18px;flex:1;align-items:stretch}
+.v{background:var(--night-2);border:1px solid var(--night-rule);border-radius:16px;padding:30px 26px;display:flex;flex-direction:column}
+.v .big{font-family:var(--serif);font-size:96px;line-height:.9;font-weight:600;color:var(--on-night)}
+.v .big span{font-size:44px;font-weight:400;font-style:italic;color:var(--on-night-2)}
+.v h3{font-size:26px;margin:24px 0 10px;color:var(--on-night)}
+.v p{font-size:19px;line-height:1.5;color:var(--on-night-2)}
+.v .ex{margin-top:auto;padding-top:22px;border-top:1px solid var(--night-rule);font-size:17px;color:#C9C3B4;line-height:1.45}
+.v .ex b{display:block;font-family:var(--mono);font-weight:500;font-size:12px;color:var(--on-night-2);margin-bottom:6px}
+
+/* 6 cycle */
+.cycle{display:grid;grid-template-columns:600px 1fr;gap:70px;margin-top:20px;flex:1;align-items:center}
+.cycle svg text{font-family:var(--sans)}
+.signals .card{margin-bottom:18px}
+.steps-legend{display:grid;grid-template-columns:auto 1fr;gap:14px 18px;font-size:20px;align-items:center}
+.steps-legend b{font-weight:650}
+.steps-legend span{color:var(--ink-2)}
+
+/* 7 pipeline */
+.pipe{display:grid;grid-template-columns:repeat(5,1fr);gap:0;margin-top:20px;flex:1;align-items:center}
+.stage-col{position:relative;padding:0 14px}
+.stage-col .head{border-radius:14px 14px 0 0;padding:20px 22px;color:#fff}
+.stage-col .head .lbl{font-family:var(--mono);font-size:13px;opacity:.85}
+.stage-col .head h3{font-size:25px;font-weight:650;margin-top:6px}
+.stage-col .body{background:var(--card);border:1px solid var(--rule);border-top:0;border-radius:0 0 14px 14px;padding:24px 22px 30px}
+.stage-col .q{font-family:var(--serif);font-style:italic;font-size:23px;line-height:1.3;color:var(--ink);margin-bottom:16px}
+.stage-col ul{list-style:none;display:flex;flex-direction:column;gap:14px}
+.stage-col li{font-size:19px;font-weight:550;display:flex;gap:10px;align-items:center}
+.stage-col li::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--rule-2);flex:none}
+.stage-col .arrow{position:absolute;right:-13px;top:34px;width:26px;height:26px;border-radius:50%;background:var(--paper);border:1px solid var(--rule-2);display:grid;place-items:center;z-index:2;color:var(--ink-2)}
+.stage-col .arrow svg{width:14px;height:14px}
+
+/* 8–11 layer slides */
+.layer-head{display:flex;align-items:flex-end;justify-content:space-between;gap:40px}
+.layer-badge{display:flex;align-items:center;gap:12px;font-size:17px;font-weight:600;padding:10px 16px;border-radius:999px;background:var(--card);border:1px solid var(--rule);white-space:nowrap}
+.quad{grid-template-columns:1fr 1fr;margin-top:30px;flex:1;align-content:center}
+.quad .card{padding:30px 32px 32px 38px}
+.quad .card h3{margin-top:0;display:flex;align-items:center;gap:14px}
+.quad .card h3 .ico{width:40px;height:40px}
+.callout{display:flex;gap:16px;align-items:center;margin-top:20px;padding:16px 22px;border-radius:12px;background:#F0E6DA;border:1px solid #E5D3BF;font-size:17.5px;color:#5A3A1E}
+.callout svg{width:22px;height:22px;flex:none;color:var(--alert)}
+.callout b{color:#3D2612}
+
+.collect{display:grid;grid-template-columns:1.25fr 1fr;gap:28px;margin-top:20px;flex:1;align-items:center}
+.collect .stack{display:flex;flex-direction:column;gap:16px}
+.collect .row{display:grid;grid-template-columns:200px 1fr;gap:20px;align-items:center;background:var(--card);border:1px solid var(--rule);border-radius:12px;padding:20px 24px}
+.collect .row .k{font-weight:650;font-size:21px;display:flex;flex-direction:column;gap:3px}
+.collect .row .k small{font-weight:450;font-size:14.5px;color:var(--muted)}
+.collect .row .tools{margin:0}
+.apis .card{padding:30px 32px}
+.api-row{display:flex;justify-content:space-between;align-items:center;padding:17px 0;border-bottom:1px solid var(--rule);font-size:20px}
+.api-row:last-child{border:0}
+.api-row .st{font-size:16px;font-weight:600;padding:5px 10px;border-radius:7px;display:inline-flex;gap:7px;align-items:center}
+.st.open{background:#DDEFEA;color:#0B5A4E}
+.st.paid{background:#F3E5CF;color:#7A4A00}
+.st.closed{background:#F2DDD5;color:#8A2D0A}
+.st svg{width:13px;height:13px}
+
+.proc{display:grid;grid-template-columns:repeat(3,1fr);gap:20px;margin-top:30px;flex:1;align-content:center}
+.proc .card h3{margin-top:0;font-size:26px}
+.proc .item{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:14px 0;border-bottom:1px dashed var(--rule-2);font-size:20px;font-weight:550}
+.proc .item:last-child{border-bottom:0}
+.proc .item small{font-weight:450;color:var(--muted);font-size:16px;text-align:right}
+.trend{font-family:var(--mono);font-size:14px;font-weight:500;padding:3px 8px;border-radius:6px;white-space:nowrap}
+.trend.up{background:#DDEFEA;color:#0B5A4E}
+.trend.flat{background:#E8E6F2;color:#383C7A}
+.trend.down{background:#F2DDD5;color:#8A2D0A}
+
+.viz{display:grid;grid-template-columns:1fr 1fr;gap:22px;margin-top:30px;flex:1;align-content:center}
+.viz .split{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:14px}
+.viz .split h4{font-size:17px;font-weight:600;color:var(--muted);margin-bottom:10px}
+.viz .tools{margin-top:0}
+
+/* 12 comparison */
+table.cmp{width:100%;border-collapse:separate;border-spacing:0;margin:auto 0;font-size:20px;background:var(--card);border:1px solid var(--rule);border-radius:14px;overflow:hidden}
+.cmp th{text-align:left;font-size:16.5px;font-weight:600;color:var(--muted);padding:18px 24px;border-bottom:1px solid var(--rule);background:#F1EDE3}
+.cmp td{padding:26px 24px;border-bottom:1px solid var(--rule);vertical-align:middle}
+.cmp tr:last-child td{border-bottom:0}
+.cmp .stackname{font-weight:650;font-size:23px}
+.cmp .stackname small{display:block;font-weight:450;font-size:15px;color:var(--muted);margin-top:3px}
+.pips{display:inline-flex;gap:5px;vertical-align:middle;margin-right:10px}
+.pips i{width:14px;height:14px;border-radius:50%;border:2px solid var(--ink);display:block}
+.pips i.on{background:var(--ink)}
+.pipw{font-size:17px;color:var(--ink-2)}
+.cost{font-family:var(--mono);font-size:18px;letter-spacing:.06em}
+.cost .off{color:#CFC8B8}
+
+/* 13 raw to insight */
+.flow{display:grid;grid-template-columns:1.25fr auto 1fr auto 1fr auto 1fr;gap:16px;align-items:stretch;margin-top:auto}
+.flow .card{padding:26px 24px}
+.flow .lbl{font-family:var(--mono);font-size:12.5px;color:var(--muted);margin-bottom:12px}
+.flow .arr{display:grid;place-items:center;color:var(--rule-2)}
+.flow .arr svg{width:28px;height:28px}
+.headline{font-family:var(--serif);font-size:27px;line-height:1.3;font-weight:600}
+.headline .meta{display:block;font-family:var(--sans);font-size:14px;font-weight:450;color:var(--muted);margin-top:12px}
+.kw{display:flex;flex-wrap:wrap;gap:7px}
+.kw span{font-size:18px;padding:6px 10px;border-radius:7px;background:#EFEBE1;font-weight:550}
+.kw span.w{background:var(--ink);color:var(--paper)}
+.sent{margin-top:4px}
+.sent .track{height:12px;border-radius:6px;background:linear-gradient(90deg,#C2410C 0%,#D9D3C4 50%,#00927E 100%);position:relative}
+.sent .pin{position:absolute;top:-6px;width:4px;height:24px;border-radius:2px;background:var(--ink);left:20%}
+.sent .scale{display:flex;justify-content:space-between;font-size:13px;color:var(--muted);margin-top:10px}
+.sent .val{font-size:22px;font-weight:650;margin-top:14px}
+.spike{display:flex;flex-direction:column;gap:8px}
+.spike .big{font-family:var(--serif);font-size:52px;font-weight:600;line-height:1;color:var(--alert)}
+.techs{display:grid;grid-template-columns:repeat(6,1fr);gap:16px;margin:44px 0 auto}
+.tech{border-top:3px solid var(--ink);padding-top:14px}
+.tech b{font-size:21px;display:block}
+.tech span{font-size:17px;color:var(--ink-2);line-height:1.4;display:block;margin-top:6px}
+
+/* 14 case */
+.case{display:grid;grid-template-columns:1.5fr 1fr;gap:40px;margin-top:40px;flex:1}
+.timeline{position:relative;padding:36px 34px;display:flex;flex-direction:column;justify-content:center}
+.tl-events{display:grid;grid-template-columns:repeat(4,1fr);position:relative}
+.tl-ev{position:relative;padding-right:18px;display:flex;flex-direction:column}
+.tl-ev .date{font-family:var(--mono);font-size:16px;color:var(--muted)}
+.tl-ev .who{font-family:var(--serif);font-size:32px;font-weight:600;margin-top:8px}
+.tl-ev .ptrow{position:relative;height:26px;margin:22px 0 18px}
+.tl-ev .ptrow::before{content:"";position:absolute;left:0;right:-18px;top:12px;height:2px;background:var(--rule-2)}
+.tl-ev:last-child .ptrow::before{right:auto;width:60%}
+.tl-ev .pt{position:absolute;left:0;top:2px;width:22px;height:22px;border-radius:50%;border:4px solid var(--card);box-shadow:0 0 0 2px var(--ink);background:var(--card)}
+.tl-ev.early .pt{background:var(--c1);box-shadow:0 0 0 2px var(--c1)}
+.tl-ev .what{font-size:17.5px;color:var(--ink-2);line-height:1.45}
+.gap-badge{display:inline-flex;align-items:baseline;gap:10px;margin-top:36px;padding:14px 20px;border-radius:12px;background:#DDEFEA;color:#0B4A40;font-size:18px}
+.gap-badge b{font-family:var(--serif);font-size:36px;font-weight:600}
+.counter{background:var(--night);color:var(--on-night);border-radius:16px;padding:32px 34px;display:flex;flex-direction:column}
+.counter .lbl{font-family:var(--mono);font-size:13px;color:var(--on-night-2)}
+.counter h3{font-family:var(--serif);font-size:34px;font-weight:600;margin:14px 0 8px}
+.counter .big{font-family:var(--serif);font-size:84px;font-weight:600;line-height:1;margin:18px 0 6px;color:#F3B79A}
+.counter p{font-size:18px;line-height:1.5;color:var(--on-night-2)}
+.counter .lesson{margin-top:auto;padding-top:20px;border-top:1px solid var(--night-rule);font-size:18px;color:var(--on-night)}
+
+/* 15 market */
+.market{display:grid;grid-template-columns:1.2fr 1fr;gap:56px;margin-top:30px;flex:1;align-items:center}
+.chart-wrap{position:relative}
+.chart-wrap svg text{font-family:var(--sans)}
+.bar-hit{cursor:pointer}
+.tip{position:absolute;pointer-events:none;background:var(--night);color:var(--on-night);font-size:15px;line-height:1.4;padding:10px 13px;border-radius:9px;opacity:0;transform:translate(-50%,-110%);transition:opacity .12s;white-space:nowrap;z-index:5}
+.tip b{font-weight:650}
+.stats{display:flex;flex-direction:column;gap:16px}
+.stat{background:var(--card);border:1px solid var(--rule);border-radius:14px;padding:22px 26px;display:grid;grid-template-columns:1fr auto;align-items:center;gap:20px}
+.stat .n{font-family:var(--serif);font-size:42px;font-weight:600;line-height:1;white-space:nowrap}
+.stat .n small{font-size:22px;font-weight:400;color:var(--ink-2)}
+.stat .d{font-size:17px;color:var(--ink-2);line-height:1.4}
+.stat .d b{color:var(--ink);display:block;font-size:19px;margin-bottom:2px}
+
+/* 16 trends */
+.trends{grid-template-columns:repeat(3,1fr);margin-top:42px;flex:1;gap:20px}
+.trends .card{display:flex;flex-direction:column;padding:26px 28px}
+.trends .card h3{margin:16px 0 8px;font-size:25px}
+.trends .fact{margin-top:auto;padding-top:16px;border-top:1px solid var(--rule);font-size:17px;color:var(--ink-2);line-height:1.45}
+.trends .fact b{color:var(--ink)}
+
+/* 17 ethics */
+.ethics{grid-template-columns:1fr 1fr;margin-top:30px;flex:1;gap:20px;align-content:center}
+.ethics .card{display:grid;grid-template-columns:auto 1fr;gap:22px;align-items:start;padding:34px 34px;min-height:220px}
+.ethics .card h3{margin:0 0 8px}
+.ethics ul{list-style:none;margin-top:6px;display:flex;flex-direction:column;gap:7px}
+.ethics li{font-size:20px;color:var(--ink-2);line-height:1.4;padding-left:18px;position:relative}
+.ethics li::before{content:"";position:absolute;left:0;top:13px;width:7px;height:2px;background:var(--ink-2)}
+.ethics .law{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
+
+/* 18 conclusion */
+.concl{display:grid;grid-template-columns:1.2fr 1fr;gap:70px;margin-top:44px;flex:1}
+.take{display:flex;flex-direction:column;gap:0}
+.take .t{display:grid;grid-template-columns:70px 1fr;padding:22px 0;border-bottom:1px solid var(--night-rule)}
+.take .t:last-child{border:0}
+.take .t .n{font-family:var(--serif);font-size:44px;font-weight:600;color:var(--on-night-2);line-height:1}
+.take .t h3{font-size:27px;font-weight:650;color:var(--on-night)}
+.take .t p{font-size:20px;color:var(--on-night-2);margin-top:6px;line-height:1.45}
+.next{display:flex;flex-direction:column;gap:14px}
+.next .card{display:flex;gap:18px;align-items:center;padding:20px 24px}
+.next .card .ico{background:var(--on-night);color:var(--night)}
+.next .card b{font-size:21px;color:var(--on-night)}
+.next .card span{display:block;font-size:17px;color:var(--on-night-2);margin-top:3px}
+.thanks{font-family:var(--serif);font-size:64px;font-weight:600;margin-top:auto;letter-spacing:-.02em}
+.thanks em{font-weight:400;color:var(--on-night-2)}
+
+/* ---------- print: one slide per page ---------- */
+@media print{
+  @page{size:1600px 900px;margin:0}
+  html,body{overflow:visible;background:none;height:auto}
+  .stage{position:static;display:block}
+  .deck{transform:none!important;position:static;width:auto;height:auto}
+  .slide{position:relative;opacity:1;visibility:visible;width:1600px;height:900px;page-break-after:always;break-after:page}
+  .slide .r{opacity:1;transform:none;animation:none}
+  .chrome,.navbtns,.help,.notes-panel{display:none!important}
+}
+</style>
+</head>
+<body>
+
+<!-- icon sprite -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-layers" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 3 8l9 5 9-5-9-5Z"/><path d="m3 13 9 5 9-5"/></symbol>
+    <symbol id="i-bolt" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 4 14h7l-1 8 9-12h-7l1-8Z"/></symbol>
+    <symbol id="i-shuffle" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M16 3h5v5"/><path d="M4 20 21 3"/><path d="M21 16v5h-5"/><path d="m15 15 6 6"/><path d="M4 4l5 5"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></symbol>
+    <symbol id="i-cpu" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/></symbol>
+    <symbol id="i-flask" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6M10 3v6L4.5 19a1.5 1.5 0 0 0 1.3 2h12.4a1.5 1.5 0 0 0 1.3-2L14 9V3"/><path d="M7 15h10"/></symbol>
+    <symbol id="i-scale" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18M7 21h10M5 7h14"/><path d="m5 7-3 7a3 3 0 0 0 6 0L5 7ZM19 7l-3 7a3 3 0 0 0 6 0l-3-7Z"/></symbol>
+    <symbol id="i-chat" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12Z"/></symbol>
+    <symbol id="i-users" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14a6 6 0 0 1 3.5 6"/></symbol>
+    <symbol id="i-coin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M15 9.5c-.5-1-1.6-1.5-3-1.5-1.7 0-3 .9-3 2s1.3 1.7 3 2 3 .9 3 2-1.3 2-3 2c-1.4 0-2.5-.5-3-1.5M12 6v2M12 16v2"/></symbol>
+    <symbol id="i-globe" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></symbol>
+    <symbol id="i-rss" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M5 11a8 8 0 0 1 8 8M5 5a14 14 0 0 1 14 14"/><circle cx="6" cy="18" r="1.3" fill="currentColor"/></symbol>
+    <symbol id="i-eye" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 4 6v6c0 4.5 3.4 8.3 8 9 4.6-.7 8-4.5 8-9V6l-8-3Z"/><path d="m9 12 2 2 4-4"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 2 20h20L12 3Z"/><path d="M12 10v4M12 17v.5"/></symbol>
+    <symbol id="i-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
+    <symbol id="i-chart" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="m7 15 4-5 3 3 5-6"/></symbol>
+    <symbol id="i-db" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><ellipse cx="12" cy="5.5" rx="8" ry="3"/><path d="M4 5.5v13c0 1.7 3.6 3 8 3s8-1.3 8-3v-13M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></symbol>
+    <symbol id="i-doc" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9l-6-6Z"/><path d="M14 3v6h6M8 13h8M8 17h5"/></symbol>
+    <symbol id="i-spark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M5.6 5.6l2.8 2.8M15.6 15.6l2.8 2.8M18.4 5.6l-2.8 2.8M8.4 15.6l-2.8 2.8"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></symbol>
+    <symbol id="i-bell" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4l2-2Z"/><path d="M10 21h4"/></symbol>
+    <symbol id="i-laptop" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="5" width="16" height="11" rx="1.5"/><path d="M2 19h20"/></symbol>
+    <symbol id="i-merge" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="5" r="2"/><circle cx="6" cy="19" r="2"/><circle cx="18" cy="12" r="2"/><path d="M6 7v10M8 5.5c5 .5 8 3 8 6.5M8 18.5c5-.5 8-3 8-6.5"/></symbol>
+    <pattern id="hatch" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+      <rect width="8" height="8" fill="#DCE4F8"/><line x1="0" y1="0" x2="0" y2="8" stroke="#2F5BD3" stroke-width="3"/>
+    </pattern>
+  </defs>
+</svg>
+
+<div class="stage">
+<div class="deck" id="deck">
+
+<!-- ===================== 1 · TITLE ===================== -->
+<section class="slide dark s-title">
+  <div class="meta r" style="--i:0">
+    <span class="tag">ENVS · Veille stratégique</span>
+    <span class="tag">L3 · 2026–2027</span>
+  </div>
+  <h1 class="r" style="--i:1">Dompter le <em>flot de données</em></h1>
+  <p class="sub r" style="--i:2">Les outils de veille et d’analyse de données dans le Big Data — comment les organisations surveillent, collectent et donnent du sens à des flux d’information massifs.</p>
+
+  <svg class="art r" style="--i:3" viewBox="0 0 620 560" aria-hidden="true">
+    <!-- radar rings -->
+    <g fill="none" stroke="#2C3548" stroke-width="1.5">
+      <circle cx="330" cy="290" r="250"/><circle cx="330" cy="290" r="180"/><circle cx="330" cy="290" r="110"/><circle cx="330" cy="290" r="42"/>
+      <path d="M80 290h500M330 40v500"/>
+    </g>
+    <!-- sweep -->
+    <path d="M330 290 L330 40 A250 250 0 0 1 546.5 165 Z" fill="#EEEAE0" opacity=".05"/>
+    <path d="M330 290 L546.5 165" stroke="#EEEAE0" stroke-width="2" opacity=".5"/>
+    <!-- signals: four layer colours -->
+    <g>
+      <circle cx="455" cy="160" r="9" fill="#00927E"/><circle cx="455" cy="160" r="20" fill="none" stroke="#00927E" stroke-width="2" opacity=".5"/>
+      <circle cx="200" cy="200" r="7" fill="#2F5BD3"/>
+      <circle cx="420" cy="420" r="8" fill="#C27A00"/>
+      <circle cx="230" cy="400" r="6" fill="#B4318A"/>
+      <circle cx="520" cy="300" r="5" fill="#EEEAE0" opacity=".55"/>
+      <circle cx="140" cy="310" r="4" fill="#EEEAE0" opacity=".4"/>
+      <circle cx="350" cy="120" r="4" fill="#EEEAE0" opacity=".4"/>
+      <circle cx="300" cy="490" r="4" fill="#EEEAE0" opacity=".35"/>
+    </g>
+    <text x="478" y="146" fill="#A9AFBD" font-size="15" font-family="JetBrains Mono, monospace">signal faible</text>
+  </svg>
+
+  <div class="who r" style="--i:4">
+    Présenté par
+    <div class="names">
+      <span>Younes Lemmouchi</span><span>Ramzy Ait Dris</span><span>Chiheb Ali Chiheb</span>
+      <span>Ahmed Allali</span><span>Gaham Ibrahim</span><span>Rayan Bendifallah</span>
+    </div>
+  </div>
+  <aside class="notes">Ouvrir sur l’image du radar&nbsp;: la veille consiste à repérer le signal faible (le point vert) dans un flot de bruit. Présentez-vous et présentez le sujet.</aside>
+</section>
+
+<!-- ===================== 2 · ROADMAP ===================== -->
+<section class="slide">
+  <div class="kicker r" style="--i:0"><span class="bar"></span>Plan</div>
+  <h2 class="r" style="--i:1">Six étapes, du <em>signal</em> à la <em>décision</em></h2>
+  <div class="grid road">
+    <div class="card r" style="--i:2"><div class="n">01</div><h3>La problématique</h3><p>Pourquoi la veille classique cède face au Big Data.</p></div>
+    <div class="card r" style="--i:3"><div class="n">02</div><h3>Concepts clés</h3><p>La veille, les 5 V et le cycle du renseignement.</p></div>
+    <div class="card r" style="--i:4"><div class="n">03</div><h3>Le pipeline</h3><p>Quatre couches&nbsp;: collecter, stocker, analyser, visualiser.</p></div>
+    <div class="card r" style="--i:5"><div class="n">04</div><h3>La boîte à outils</h3><p>Les outils phares par couche, et leur comparaison.</p></div>
+    <div class="card r" style="--i:6"><div class="n">05</div><h3>Preuves sur le terrain</h3><p>Une étude de cas réelle, le marché et les tendances 2026.</p></div>
+    <div class="card r" style="--i:7"><div class="n">06</div><h3>Limites &amp; perspectives</h3><p>Éthique, droit, et l’avenir de la veille.</p></div>
+  </div>
+  <div class="foot"><span>Veille &amp; Big Data · ENVS 2026–2027</span><span class="pg">02</span></div>
+  <aside class="notes">Plan rapide&nbsp;: de la théorie (01–02) à l’architecture et aux outils (03–04), puis les preuves (05) et les limites (06).</aside>
+</section>
+
+<!-- ===================== 3 · PROBLEM ===================== -->
+<section class="slide">
+  <div class="kicker r" style="--i:0"><span class="num">01</span><span class="bar"></span>La problématique</div>
+  <h2 class="r" style="--i:1">La veille traditionnelle <em>est dépassée</em></h2>
+  <div class="problem">
+    <div class="eq r" style="--i:2">
+      <div class="row">Quelques flux RSS <small>lus à la main</small></div>
+      <div class="row">+ un tableur <small>mis à jour chaque semaine</small></div>
+      <div class="row"><span class="x">≠</span> des millions de posts, articles &amp; brevets <small>chaque jour</small></div>
+    </div>
+    <div class="pains">
+      <div class="card r" style="--i:3"><div class="ico"><svg><use href="#i-layers"/></svg></div><div><h3>Surcharge informationnelle</h3><p>Trop de sources à lire&nbsp;; le 1 % utile se noie dans le bruit (<i>infobésité</i>).</p></div></div>
+      <div class="card r" style="--i:4"><div class="ico"><svg><use href="#i-shuffle"/></svg></div><div><h3>Formats non structurés</h3><p>Texte, vidéo, PDF, posts — rien ne rentre proprement dans des lignes et des colonnes.</p></div></div>
+      <div class="card r" style="--i:5"><div class="ico"><svg><use href="#i-bolt"/></svg></div><div><h3>Vélocité temps réel</h3><p>Une crise ou un lancement concurrent se propage en heures, pas en semaines.</p></div></div>
+    </div>
+  </div>
+  <div class="foot"><span>Veille &amp; Big Data · ENVS 2026–2027</span><span class="pg">03</span></div>
+  <aside class="notes">La tension centrale&nbsp;: la veille manuelle progresse au rythme des personnes, l’information de façon exponentielle. Trois douleurs&nbsp;: surcharge, données non structurées, vitesse.</aside>
+</section>
+
+<!-- ===================== 4 · WHAT IS VEILLE ===================== -->
+<section class="slide">
+  <div class="kicker r" style="--i:0"><span class="num">02</span><span class="bar"></span>Concepts clés</div>
+  <h2 class="r" style="--i:1">La veille&nbsp;: surveiller son environnement <em>avec méthode</em></h2>
+  <div class="veille">
+    <div>
+      <div class="quote r" style="--i:2">
+        L’<b>intelligence économique</b> est l’ensemble des actions coordonnées de <b>recherche, de traitement et de distribution</b> de l’information utile aux acteurs économiques.
+        <cite>D’après le rapport Martre (Commissariat général du Plan, 1994) — la veille en est le volet surveillance.</cite>
+      </div>
+      <div class="pushpull r" style="--i:3">
+        <span class="tag"><b>Pull</b>&nbsp;· on cherche</span>
+        <span class="tag"><b>Push</b>&nbsp;· les alertes arrivent</span>
+      </div>
+    </div>
+    <div class="types">
+      <div class="type r" style="--i:3"><div class="ico"><svg><use href="#i-cpu"/></svg></div><div><div class="fr">Technologique</div><div class="en">Innovations, brevets, normes</div></div></div>
+      <div class="type r" style="--i:4"><div class="ico"><svg><use href="#i-eye"/></svg></div><div><div class="fr">Concurrentielle</div><div class="en">Actions &amp; offres des concurrents</div></div></div>
+      <div class="type r" style="--i:5"><div class="ico"><svg><use href="#i-users"/></svg></div><div><div class="fr">Commerciale</div><div class="en">Clients, fournisseurs, marchés</div></div></div>
+      <div class="type r" style="--i:6"><div class="ico"><svg><use href="#i-scale"/></svg></div><div><div class="fr">Réglementaire</div><div class="en">Lois, normes, conformité</div></div></div>
+      <div class="type r" style="--i:7"><div class="ico"><svg><use href="#i-flask"/></svg></div><div><div class="fr">Scientifique</div><div class="en">Publications &amp; laboratoires</div></div></div>
+      <div class="type r" style="--i:8"><div class="ico"><svg><use href="#i-chat"/></svg></div><div><div class="fr">E-réputation</div><div class="en">Ce qu’on dit de vous</div></div></div>
+    </div>
+  </div>
+  <div class="foot"><span class="src">Sources&nbsp;: <a href="https://www.vie-publique.fr/rapport/24620-intelligence-economique-et-strategie-des-entreprises">Rapport Martre (1994), vie-publique.fr</a> · AFNOR XP X50-053 (1998, norme annulée), encore la définition de référence en cours.</span><span class="pg">04</span></div>
+  <aside class="notes">Veille = surveillance organisée et continue de l’environnement pour éclairer les décisions. Les «&nbsp;types&nbsp;» changent la cible, pas la méthode.</aside>
+</section>
+
+<!-- ===================== 5 · FIVE VS ===================== -->
+<section class="slide dark">
+  <div class="kicker r" style="--i:0"><span class="num">02</span><span class="bar"></span>Concepts clés</div>
+  <h2 class="r" style="--i:1">Le Big Data en <em>cinq V</em></h2>
+  <div class="grid vs">
+    <div class="v r" style="--i:2"><div class="big">V<span>1</span></div><h3>Volume</h3><p>Bien plus de données qu’une machine — ou un analyste — ne peut contenir.</p><div class="ex"><b>En veille</b>Tous les sites d’actu, forums et offices de brevets, à la fois.</div></div>
+    <div class="v r" style="--i:3"><div class="big">V<span>2</span></div><h3>Vélocité</h3><p>Les données arrivent en flux continu, pas en fichier mensuel.</p><div class="ex"><b>En veille</b>Repérer une crise ou un lancement en quelques minutes.</div></div>
+    <div class="v r" style="--i:4"><div class="big">V<span>3</span></div><h3>Variété</h3><p>Tables structurées, JSON semi-structuré, texte libre, images.</p><div class="ex"><b>En veille</b>Tweets, PDF, API et podcasts dans une seule vue.</div></div>
+    <div class="v r" style="--i:5"><div class="big">V<span>4</span></div><h3>Véracité</h3><p>Les données peuvent être fausses, biaisées ou dupliquées.</p><div class="ex"><b>En veille</b>Bots, rumeurs et fake news doivent être filtrés.</div></div>
+    <div class="v r" style="--i:6"><div class="big">V<span>5</span></div><h3>Valeur</h3><p>Seule compte l’information qui change une décision.</p><div class="ex"><b>En veille</b>D’1 million de mentions à 3 alertes utiles.</div></div>
+  </div>
+  <div class="foot"><span>Le modèle «&nbsp;3V&nbsp;» d’origine (volume, vélocité, variété) date de Doug Laney, META Group, 2001&nbsp;; véracité et valeur ont été ajoutées ensuite.</span><span class="pg">05</span></div>
+  <aside class="notes">Les trois premiers V décrivent la donnée&nbsp;; les deux derniers portent sur la confiance et l’utilité — c’est là que le veilleur apporte sa valeur.</aside>
+</section>
+
+<!-- ===================== 6 · CYCLE ===================== -->
+<section class="slide">
+  <div class="kicker r" style="--i:0"><span class="num">02</span><span class="bar"></span>Concepts clés</div>
+  <h2 class="r" style="--i:1">Le cycle de veille <em>ne s’arrête jamais</em></h2>
+  <div class="cycle">
+    <svg class="r" style="--i:2" viewBox="0 0 600 600" width="560" height="560" role="img" aria-label="Cycle de veille&nbsp;: Ciblage, Collecte, Traitement, Analyse, Diffusion, puis retour au Ciblage">
+      <circle cx="300" cy="300" r="210" fill="none" stroke="#D3CCBC" stroke-width="2" stroke-dasharray="2 7" stroke-linecap="round"/>
+      <g fill="#7B8191">
+        <path d="M-8 -7 L6 0 L-8 7 Z" transform="translate(423.4,130.1) rotate(36)"/>
+        <path d="M-8 -7 L6 0 L-8 7 Z" transform="translate(499.7,364.9) rotate(108)"/>
+        <path d="M-8 -7 L6 0 L-8 7 Z" transform="translate(300,510) rotate(180)"/>
+        <path d="M-8 -7 L6 0 L-8 7 Z" transform="translate(100.3,364.9) rotate(252)"/>
+        <path d="M-8 -7 L6 0 L-8 7 Z" transform="translate(176.6,130.1) rotate(324)"/>
+      </g>
+      <g font-weight="650" font-size="19" text-anchor="middle">
+        <circle cx="300" cy="90" r="62" fill="#151A23"/><text x="300" y="86" fill="#F6F3EC">Ciblage</text><text x="300" y="108" fill="#A9AFBD" font-size="14" font-weight="500">besoins</text>
+        <circle cx="499.7" cy="235.1" r="62" fill="#00927E"/><text x="499.7" y="231" fill="#fff">Collecte</text><text x="499.7" y="253" fill="#E2F5F1" font-size="14" font-weight="500">sources</text>
+        <circle cx="423.4" cy="469.9" r="62" fill="#2F5BD3"/><text x="423.4" y="466" fill="#fff">Traitement</text><text x="423.4" y="488" fill="#E3EAFB" font-size="14" font-weight="500">nettoyage</text>
+        <circle cx="176.6" cy="469.9" r="62" fill="#C27A00"/><text x="176.6" y="466" fill="#fff">Analyse</text><text x="176.6" y="488" fill="#FFF1DB" font-size="14" font-weight="500">tendances</text>
+        <circle cx="100.3" cy="235.1" r="62" fill="#B4318A"/><text x="100.3" y="231" fill="#fff">Diffusion</text><text x="100.3" y="253" fill="#F8E2F0" font-size="14" font-weight="500">décideurs</text>
+      </g>
+      <text x="300" y="292" text-anchor="middle" font-family="Fraunces, Georgia, serif" font-size="30" font-weight="600" fill="#151A23">Rétroaction</text>
+      <text x="300" y="320" text-anchor="middle" font-size="15" fill="#7B8191">les usagers affinent les besoins</text>
+    </svg>
+    <div class="signals">
+      <div class="steps-legend r" style="--i:3">
+        <span class="dot" style="background:var(--ink)"></span><span><b>Ciblage</b> — quelles décisions faut-il éclairer&nbsp;?</span>
+        <span class="dot" style="background:var(--c1)"></span><span><b>Collecte</b> — récupérer les données des sources</span>
+        <span class="dot" style="background:var(--c2)"></span><span><b>Traitement</b> — nettoyer, stocker, dédoublonner</span>
+        <span class="dot" style="background:var(--c3)"></span><span><b>Analyse</b> — trouver le sens, les tendances, les signaux</span>
+        <span class="dot" style="background:var(--c4)"></span><span><b>Diffusion</b> — la bonne info à la bonne personne</span>
+      </div>
+      <div class="card r" style="--i:4;margin-top:34px">
+        <svg viewBox="0 0 300 70" width="100%" height="70" aria-hidden="true">
+          <polyline points="0,58 30,56 60,59 90,55 120,57 150,54 180,56 210,50 240,36 270,18 300,8" fill="none" stroke="#151A23" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
+          <circle cx="240" cy="36" r="6" fill="#00927E" stroke="#FCFBF7" stroke-width="2"/>
+        </svg>
+        <h3>Signaux faibles <span class="small" style="font-weight:450">(weak signals)</span></h3>
+        <p>Indices précoces et fragmentés d’un changement — le vrai trésor de la veille. Concept de H. Igor Ansoff (1975).</p>
+      </div>
+    </div>
+  </div>
+  <div class="foot"><span>Les couleurs de chaque étape sont reprises pour la couche d’outils correspondante dans les diapositives suivantes.</span><span class="pg">06</span></div>
+  <aside class="notes">Cinq étapes en boucle. Notez les couleurs&nbsp;: vert = collecte, bleu = traitement/stockage, ambre = analyse, magenta = diffusion. Elles reviennent sur chaque slide d’outils.</aside>
+</section>
+
+<!-- ===================== 7 · PIPELINE ===================== -->
+<section class="slide">
+  <div class="kicker r" style="--i:0"><span class="num">03</span><span class="bar"></span>Le pipeline</div>
+  <h2 class="r" style="--i:1">Un pipeline de veille Big Data en <em>quatre couches</em></h2>
+  <div class="pipe">
+    <div class="stage-col r" style="--i:2">
+      <div class="head" style="background:#454C5B"><div class="lbl">SOURCES</div><h3>Le monde</h3></div>
+      <div class="body"><div class="q">Où est le signal&nbsp;?</div>
+        <ul><li>Actualités &amp; RSS</li><li>Réseaux sociaux</li><li>Brevets &amp; publications</li><li>Open data &amp; API</li><li>Logs &amp; IoT</li></ul></div>
+      <div class="arrow"><svg><use href="#i-arrow"/></svg></div>
+    </div>
+    <div class="stage-col r" style="--i:3">
+      <div class="head" style="background:var(--c1)"><div class="lbl">COUCHE 1</div><h3>Collecter</h3></div>
+      <div class="body"><div class="q">Comment l’obtenir&nbsp;?</div>
+        <ul><li>Alertes &amp; lecteurs RSS</li><li>Scrapy · Playwright</li><li>API officielles</li><li>Apache Kafka · NiFi</li><li>Airflow · n8n</li></ul></div>
+      <div class="arrow"><svg><use href="#i-arrow"/></svg></div>
+    </div>
+    <div class="stage-col r" style="--i:4">
+      <div class="head" style="background:var(--c2)"><div class="lbl">COUCHE 2</div><h3>Stocker &amp; traiter</h3></div>
+      <div class="body"><div class="q">Où vit la donnée&nbsp;?</div>
+        <ul><li>HDFS · stockage objet</li><li>Apache Spark · Flink</li><li>Elasticsearch</li><li>Lakehouse (Iceberg)</li><li>DuckDB sur un portable</li></ul></div>
+      <div class="arrow"><svg><use href="#i-arrow"/></svg></div>
+    </div>
+    <div class="stage-col r" style="--i:5">
+      <div class="head" style="background:var(--c3)"><div class="lbl">COUCHE 3</div><h3>Analyser</h3></div>
+      <div class="body"><div class="q">Que signifie-t-elle&nbsp;?</div>
+        <ul><li>Python · pandas · SQL</li><li>Sentiment &amp; NLP</li><li>Modélisation de thèmes</li><li>Détection de pics</li><li>Résumés par LLM</li></ul></div>
+      <div class="arrow"><svg><use href="#i-arrow"/></svg></div>
+    </div>
+    <div class="stage-col r" style="--i:6">
+      <div class="head" style="background:var(--c4)"><div class="lbl">COUCHE 4</div><h3>Visualiser</h3></div>
+      <div class="body"><div class="q">Qui doit savoir&nbsp;?</div>
+        <ul><li>Kibana · Grafana</li><li>Power BI · Tableau</li><li>Apache Superset</li><li>Alertes &amp; newsletters</li><li>Rapports</li></ul></div>
+    </div>
+  </div>
+  <div class="foot"><span>Chaque couche correspond à une étape du cycle de veille — les outils changent, les couches restent.</span><span class="pg">07</span></div>
+  <aside class="notes">Slide d’architecture. Lire de gauche à droite&nbsp;: la question à laquelle répond chaque couche, puis des exemples d’outils. Les quatre slides suivantes zooment sur chaque couche.</aside>
+</section>
+
+<!-- ===================== 8 · LAYER 1a WATCH TOOLS ===================== -->
+<section class="slide">
+  <div class="layer-head">
+    <div><div class="kicker r" style="--i:0"><span class="num">04</span><span class="bar" style="background:var(--c1)"></span>La boîte à outils · Collecte</div>
+    <h2 class="r" style="--i:1">Des <em>outils de veille</em> clés en main</h2></div>
+    <div class="layer-badge r" style="--i:1"><span class="dot" style="background:var(--c1)"></span>Couche 1 · sans code</div>
+  </div>
+  <div class="grid quad">
+    <div class="card r" style="--i:2"><span class="layer-strip" style="background:var(--c1)"></span>
+      <h3><span class="ico"><svg><use href="#i-rss"/></svg></span>Alertes &amp; RSS</h3>
+      <p>Être alerté dès qu’un mot-clé apparaît&nbsp;; suivre des centaines de sites.</p>
+      <div class="tools"><span class="free">Google Alerts</span><span class="free">Talkwalker Alerts</span><span>Feedly</span><span>Inoreader</span><span>Visualping</span></div></div>
+    <div class="card r" style="--i:3"><span class="layer-strip" style="background:var(--c1)"></span>
+      <h3><span class="ico"><svg><use href="#i-chat"/></svg></span>Veille médias &amp; social listening</h3>
+      <p>Mentions et sentiment d’une marque, dans la presse et sur les réseaux.</p>
+      <div class="tools"><span>Meltwater</span><span>Brandwatch</span><span>Talkwalker</span><span>Brand24</span><span>Onclusive Social</span></div></div>
+    <div class="card r" style="--i:4"><span class="layer-strip" style="background:var(--c1)"></span>
+      <h3><span class="ico"><svg><use href="#i-flask"/></svg></span>Brevets &amp; science</h3>
+      <p>Suivre inventions et fronts de recherche avant le marché.</p>
+      <div class="tools"><span class="free">Espacenet</span><span class="free">Lens.org</span><span class="free">OpenAlex</span><span class="free">Google Scholar</span><span>Orbit</span></div></div>
+    <div class="card r" style="--i:5"><span class="layer-strip" style="background:var(--c1)"></span>
+      <h3><span class="ico"><svg><use href="#i-search"/></svg></span>OSINT &amp; plateformes françaises</h3>
+      <p>Investigation en sources ouvertes et suites de veille françaises.</p>
+      <div class="tools"><span>Maltego</span><span>Shodan</span><span>Sindup</span><span>KB Crawl</span><span>AMI Software</span></div></div>
+  </div>
+  <div class="callout r" style="--i:6"><svg><use href="#i-alert"/></svg><span><b>Les outils meurent aussi&nbsp;:</b> Netvibes arrêté (juin 2025), Pocket fermé (juil. 2025), Digimind → Onclusive Social (2024).</span></div>
+  <div class="foot"><span>«&nbsp;gratuit&nbsp;» = utilisable sans frais pour un projet étudiant.</span><span class="pg">08</span></div>
+  <aside class="notes">L’outillage de veille «&nbsp;classique&nbsp;»&nbsp;: du SaaS qui collecte pour vous. Rapide, mais peu personnalisable. Mentionner la consolidation&nbsp;: il reste peu de grandes suites.</aside>
+</section>
+
+<!-- ===================== 9 · LAYER 1b COLLECTION & INGESTION ===================== -->
+<section class="slide">
+  <div class="layer-head">
+    <div><div class="kicker r" style="--i:0"><span class="num">04</span><span class="bar" style="background:var(--c1)"></span>La boîte à outils · Collecte</div>
+    <h2 class="r" style="--i:1">Construire son <em>pipeline de collecte</em></h2></div>
+    <div class="layer-badge r" style="--i:1"><span class="dot" style="background:var(--c1)"></span>Couche 1 · ingénierie</div>
+  </div>
+  <div class="collect">
+    <div class="stack">
+      <div class="row r" style="--i:2"><div class="k">Scraper le web<small>pages → données</small></div><div class="tools"><span class="free">Scrapy</span><span class="free">BeautifulSoup</span><span class="free">Playwright</span><span class="free">trafilatura</span><span>Firecrawl</span></div></div>
+      <div class="row r" style="--i:3"><div class="k">Crawler à grande échelle<small>archives du web entier</small></div><div class="tools"><span class="free">Common Crawl</span><span class="free">GDELT</span><span class="free">StormCrawler</span></div></div>
+      <div class="row r" style="--i:4"><div class="k">Streamer des événements<small>ingestion temps réel</small></div><div class="tools"><span class="free">Apache Kafka</span><span class="free">Apache NiFi</span><span class="free">Logstash</span><span>Amazon Kinesis</span></div></div>
+      <div class="row r" style="--i:5"><div class="k">Orchestrer<small>planifier &amp; automatiser</small></div><div class="tools"><span class="free">Apache Airflow</span><span class="free">Dagster</span><span>n8n</span><span>Airbyte</span></div></div>
+    </div>
+    <div class="apis r" style="--i:4">
+      <div class="card">
+        <h3 style="margin-top:0">Accès aux données en 2026</h3>
+        <div class="api-row">Bluesky firehose <span class="st open">ouvert</span></div>
+        <div class="api-row">OpenAlex · GDELT · Hacker News <span class="st open">ouvert</span></div>
+        <div class="api-row">X (Twitter) API <span class="st paid">0,005 $ / post lu</span></div>
+        <div class="api-row">Reddit API <span class="st paid">sur autorisation</span></div>
+        <div class="api-row">Meta CrowdTangle <span class="st closed">fermé le 14 août 2024</span></div>
+      </div>
+    </div>
+  </div>
+  <div class="foot"><span class="src">Sources&nbsp;: <a href="https://docs.x.com/x-api/getting-started/pricing">tarifs de l’API X</a> · Reddit Responsible Builder Policy (nov. 2025) · <a href="https://transparency.meta.com/researchtools/other-datasets/crowdtangle">Meta</a>. Kafka 4.0 (mars 2025) a abandonné ZooKeeper.</span><span class="pg">09</span></div>
+  <aside class="notes">Quand le SaaS ne suffit plus, on construit. Message clé à droite&nbsp;: les réseaux sociaux ferment leurs données, ce qui pousse la veille vers les sources ouvertes et les API payantes.</aside>
+</section>
+
+<!-- ===================== 10 · LAYER 2 STORAGE & PROCESSING ===================== -->
+<section class="slide">
+  <div class="layer-head">
+    <div><div class="kicker r" style="--i:0"><span class="num">04</span><span class="bar" style="background:var(--c2)"></span>La boîte à outils · Stockage &amp; traitement</div>
+    <h2 class="r" style="--i:1">Où la donnée <em>vit et circule</em></h2></div>
+    <div class="layer-badge r" style="--i:1"><span class="dot" style="background:var(--c2)"></span>Couche 2</div>
+  </div>
+  <div class="proc">
+    <div class="card r" style="--i:2"><span class="layer-strip" style="background:var(--c2)"></span>
+      <div class="ico" style="background:var(--c2)"><svg><use href="#i-db"/></svg></div>
+      <h3 style="margin-top:16px">Stocker</h3>
+      <div class="item">HDFS (Hadoop) <span class="trend flat">stable</span></div>
+      <div class="item">Stockage objet · S3 <span class="trend up">en hausse</span></div>
+      <div class="item">Iceberg · Delta Lake <span class="trend up">en hausse</span></div>
+      <div class="item">MongoDB · Cassandra <span class="trend flat">stable</span></div>
+      <div class="item">Bases vectorielles · Qdrant <span class="trend up">en hausse</span></div>
+    </div>
+    <div class="card r" style="--i:3"><span class="layer-strip" style="background:var(--c2)"></span>
+      <div class="ico" style="background:var(--c2)"><svg><use href="#i-cpu"/></svg></div>
+      <h3 style="margin-top:16px">Traiter</h3>
+      <div class="item">Apache Spark 4 <small>batch + streaming</small></div>
+      <div class="item">Apache Flink 2 <small>vrai streaming</small></div>
+      <div class="item">MapReduce <span class="trend down">historique</span></div>
+      <div class="item">Sqoop · Oozie <span class="trend down">retiré</span></div>
+      <div class="item">DuckDB · Polars <span class="trend up">en hausse</span></div>
+    </div>
+    <div class="card r" style="--i:4"><span class="layer-strip" style="background:var(--c2)"></span>
+      <div class="ico" style="background:var(--c2)"><svg><use href="#i-search"/></svg></div>
+      <h3 style="margin-top:16px">Recherche &amp; cloud</h3>
+      <div class="item">Elasticsearch · OpenSearch <small>recherche plein texte</small></div>
+      <div class="item">Databricks <small>lakehouse</small></div>
+      <div class="item">Snowflake <small>entrepôt cloud</small></div>
+      <div class="item">Google BigQuery <small>bac à sable gratuit</small></div>
+      <div class="item">Microsoft Fabric <small>remplace Synapse</small></div>
+    </div>
+  </div>
+  <div class="callout r" style="--i:5;background:#E3EAFB;border-color:#CBD7F5;color:#1E3270"><svg style="color:var(--c2)"><use href="#i-laptop"/></svg><span><b>«&nbsp;Small big data&nbsp;»&nbsp;:</b> beaucoup de jeux de données de veille tiennent sur un portable avec DuckDB ou Polars — le cluster n’est plus le réflexe par défaut.</span></div>
+  <div class="foot"><span class="src">Sqoop a rejoint l’Apache Attic en 2021, Oozie en 2025. Databricks Free Edition lancé en juin 2025.</span><span class="pg">10</span></div>
+  <aside class="notes">Hadoop a rendu le Big Data possible, mais en 2026 le centre de gravité, c’est Spark, les lakehouses cloud et le stockage objet. Montrer les étiquettes de statut.</aside>
+</section>
+
+<!-- ===================== 11 · LAYER 3–4 ANALYSE & VISUALISE ===================== -->
+<section class="slide">
+  <div class="layer-head">
+    <div><div class="kicker r" style="--i:0"><span class="num">04</span><span class="bar" style="background:var(--c3)"></span>La boîte à outils · Analyse &amp; visualisation</div>
+    <h2 class="r" style="--i:1">Transformer la donnée en <em>connaissance</em></h2></div>
+    <div class="layer-badge r" style="--i:1"><span class="dot" style="background:var(--c3)"></span>Couches 3 &amp; 4<span class="dot" style="background:var(--c4)"></span></div>
+  </div>
+  <div class="viz">
+    <div class="card r" style="--i:2"><span class="layer-strip" style="background:var(--c3)"></span>
+      <h3 style="margin-top:0;display:flex;gap:14px;align-items:center"><span class="ico" style="background:var(--c3)"><svg><use href="#i-spark"/></svg></span>Analyser</h3>
+      <div class="split">
+        <div><h4>Data science</h4><div class="tools"><span class="free">Python · pandas</span><span class="free">PySpark</span><span class="free">scikit-learn</span><span class="free">Jupyter</span><span class="free">KNIME</span></div></div>
+        <div><h4>Texte &amp; langage (NLP)</h4><div class="tools"><span class="free">spaCy</span><span class="free">BERTopic</span><span class="free">CamemBERT</span><span class="free">Hugging Face</span><span>LLM APIs</span></div></div>
+      </div>
+      <p style="margin-top:18px">Python est utilisé par ~58 % des développeurs (Stack Overflow 2025) — le langage par défaut de l’analyse.</p>
+    </div>
+    <div class="card r" style="--i:3"><span class="layer-strip" style="background:var(--c4)"></span>
+      <h3 style="margin-top:0;display:flex;gap:14px;align-items:center"><span class="ico" style="background:var(--c4)"><svg><use href="#i-chart"/></svg></span>Visualiser</h3>
+      <div class="split">
+        <div><h4>Open source</h4><div class="tools"><span class="free">Kibana</span><span class="free">Grafana</span><span class="free">Apache Superset</span><span class="free">Metabase</span><span class="free">Gephi</span></div></div>
+        <div><h4>BI commerciale</h4><div class="tools"><span>Power BI</span><span>Tableau</span><span>Qlik Sense</span><span>Looker</span><span>Domo</span></div></div>
+      </div>
+      <p style="margin-top:18px">Les suites BI intègrent des copilotes IA&nbsp;: on pose une question en langage naturel, on obtient un graphique.</p>
+    </div>
+  </div>
+  <div class="foot"><span class="src">Sources&nbsp;: <a href="https://survey.stackoverflow.co/2025/">Stack Overflow Developer Survey 2025</a> · Gartner Magic Quadrant Analytics &amp; BI (2025, 2026).</span><span class="pg">11</span></div>
+  <aside class="notes">Analyse = Python + NLP pour une veille riche en texte. La visualisation se partage entre open source (Kibana, Grafana, Superset) et BI commerciale (Power BI, Tableau). Pour le texte français, CamemBERT est le modèle de référence.</aside>
+</section>
+
+<!-- ===================== 12 · COMPARISON ===================== -->
+<section class="slide">
+  <div class="kicker r" style="--i:0"><span class="num">04</span><span class="bar"></span>La boîte à outils · Comparatif</div>
+  <h2 class="r" style="--i:1">Quatre stacks, <em>quatre compromis</em></h2>
+  <table class="cmp r" style="--i:2">
+    <thead><tr><th style="width:24%">Stack</th><th>Coût</th><th>Temps réel</th><th>Mise en place</th><th>Passage à l’échelle</th><th style="width:22%">Idéal pour</th></tr></thead>
+    <tbody>
+      <tr><td class="stackname">ELK Stack<small>Elasticsearch · Logstash · Kibana</small></td>
+        <td class="cost">$<span class="off">$$</span></td>
+        <td><span class="pips"><i class="on"></i><i class="on"></i><i class="on"></i></span><span class="pipw">Élevé</span></td>
+        <td><span class="pips"><i class="on"></i><i class="on"></i><i></i></span><span class="pipw">Moyen</span></td>
+        <td><span class="pips"><i class="on"></i><i class="on"></i><i class="on"></i></span><span class="pipw">Élevé</span></td>
+        <td>Recherche texte, logs, tableaux de bord live</td></tr>
+      <tr><td class="stackname">Hadoop + Spark<small>HDFS · YARN · Spark</small></td>
+        <td class="cost">$$<span class="off">$</span></td>
+        <td><span class="pips"><i class="on"></i><i class="on"></i><i></i></span><span class="pipw">Moyen</span></td>
+        <td><span class="pips"><i class="on"></i><i></i><i></i></span><span class="pipw">Difficile</span></td>
+        <td><span class="pips"><i class="on"></i><i class="on"></i><i class="on"></i></span><span class="pipw">Très élevé</span></td>
+        <td>Traitements batch massifs &amp; ML</td></tr>
+      <tr><td class="stackname">BI commerciale<small>Power BI · Tableau</small></td>
+        <td class="cost">$$<span class="off">$</span></td>
+        <td><span class="pips"><i class="on"></i><i class="on"></i><i></i></span><span class="pipw">Moyen</span></td>
+        <td><span class="pips"><i class="on"></i><i class="on"></i><i class="on"></i></span><span class="pipw">Facile</span></td>
+        <td><span class="pips"><i class="on"></i><i class="on"></i><i></i></span><span class="pipw">Moyen</span></td>
+        <td>Tableaux de bord métier &amp; reporting</td></tr>
+      <tr><td class="stackname">Social listening SaaS<small>Meltwater · Brandwatch · Talkwalker</small></td>
+        <td class="cost">$$$</td>
+        <td><span class="pips"><i class="on"></i><i class="on"></i><i class="on"></i></span><span class="pipw">Élevé</span></td>
+        <td><span class="pips"><i class="on"></i><i class="on"></i><i class="on"></i></span><span class="pipw">Facile</span></td>
+        <td><span class="pips"><i class="on"></i><i class="on"></i><i class="on"></i></span><span class="pipw">Élevé</span></td>
+        <td>Veille médias &amp; e-réputation</td></tr>
+    </tbody>
+  </table>
+  <div class="foot"><span class="src">Prix catalogue indicatifs&nbsp;: Power BI Pro 14 $/utilisateur/mois (avr. 2025), Tableau Creator 75 $/utilisateur/mois&nbsp;; le social listening SaaS est sur devis. Le cœur d’ELK est gratuit&nbsp;; on paie les serveurs.</span><span class="pg">12</span></div>
+  <aside class="notes">Aucune stack ne gagne partout. Open source = licences gratuites mais compétences requises&nbsp;; SaaS = simple et rapide mais cher et fermé. Choisir selon le besoin, le budget et les compétences.</aside>
+</section>
+
+<!-- ===================== 13 · RAW TO INSIGHT ===================== -->
+<section class="slide">
+  <div class="kicker r" style="--i:0"><span class="num">04</span><span class="bar" style="background:var(--c3)"></span>L’analyse en action</div>
+  <h2 class="r" style="--i:1">Un titre, <em>quatre étapes machine</em></h2>
+  <div class="flow">
+    <div class="card r" style="--i:2"><div class="lbl">1 · DONNÉE BRUTE</div>
+      <div class="headline">«&nbsp;Faille zero-day critique d’un VPN exploitée&nbsp;; correctif en urgence&nbsp;»<span class="meta">Flux d’actualité tech · exemple illustratif</span></div></div>
+    <div class="arr r" style="--i:3"><svg><use href="#i-arrow"/></svg></div>
+    <div class="card r" style="--i:3"><div class="lbl">2 · MOTS-CLÉS &amp; ENTITÉS</div>
+      <div class="kw"><span class="w">zero-day</span><span class="w">VPN</span><span>exploitée</span><span>correctif</span><span>critique</span></div>
+      <p class="small" style="margin-top:14px">TF-IDF + reconnaissance d’entités nommées</p></div>
+    <div class="arr r" style="--i:4"><svg><use href="#i-arrow"/></svg></div>
+    <div class="card r sent" style="--i:4"><div class="lbl">3 · SENTIMENT</div>
+      <div class="track"><div class="pin"></div></div>
+      <div class="scale"><span>négatif</span><span>neutre</span><span>positif</span></div>
+      <div class="val">Négatif · −0,6</div></div>
+    <div class="arr r" style="--i:5"><svg><use href="#i-arrow"/></svg></div>
+    <div class="card r spike" style="--i:5"><div class="lbl">4 · ALERTE DE PIC</div>
+      <div class="big">×4</div>
+      <p class="small" style="color:var(--ink-2)">mentions de «&nbsp;zero-day&nbsp;» vs moyenne sur 7 jours → alerte envoyée à l’équipe sécurité</p></div>
+  </div>
+  <div class="techs">
+    <div class="tech r" style="--i:6"><b>Mots-clés</b><span>TF-IDF, fréquences</span></div>
+    <div class="tech r" style="--i:6"><b>Entités</b><span>Personnes, entreprises, lieux (NER)</span></div>
+    <div class="tech r" style="--i:7"><b>Sentiment</b><span>Lexiques ou transformers</span></div>
+    <div class="tech r" style="--i:7"><b>Thèmes</b><span>LDA, clusters BERTopic</span></div>
+    <div class="tech r" style="--i:8"><b>Anomalies</b><span>Pics vs une référence</span></div>
+    <div class="tech r" style="--i:8"><b>Résumés</b><span>LLM, RAG sur les sources</span></div>
+  </div>
+  <div class="foot"><span>Les mêmes étapes tournent sur des milliers d’éléments par minute — c’est l’apport du Big Data à la veille.</span><span class="pg">13</span></div>
+  <aside class="notes">Rendre concret&nbsp;: un seul titre devient mots-clés, score de sentiment et — agrégé à des milliers d’autres — un pic qui déclenche une alerte. L’analyse descriptive devient alerte précoce.</aside>
+</section>
+
+<!-- ===================== 14 · CASE STUDY ===================== -->
+<section class="slide">
+  <div class="kicker r" style="--i:0"><span class="num">05</span><span class="bar"></span>Preuves sur le terrain</div>
+  <h2 class="r" style="--i:1">Quand la veille Big Data <em>a vu en premier</em></h2>
+  <div class="case">
+    <div class="card timeline r" style="--i:2">
+      <div class="small" style="font-weight:600;color:var(--ink-2);font-size:18px">Premières alertes sur l’épidémie de COVID-19 à Wuhan</div>
+      <div class="tl-events" style="margin-top:30px">
+        <div class="tl-ev early"><div class="date">30 déc. 2019</div><div class="who">HealthMap</div><div class="ptrow"><span class="pt"></span></div><div class="what">Alerte automatique sur une pneumonie inexpliquée, à partir de sources web ouvertes.</div></div>
+        <div class="tl-ev early"><div class="date">31 déc. 2019</div><div class="who">BlueDot</div><div class="ptrow"><span class="pt"></span></div><div class="what">Alerte IA envoyée à des clients dans 12 pays, en partie grâce à un article en mandarin.</div></div>
+        <div class="tl-ev late"><div class="date">≈ 6 janv. 2020</div><div class="who">CDC</div><div class="ptrow"><span class="pt"></span></div><div class="what">Alerte publique de l’agence sanitaire américaine.</div></div>
+        <div class="tl-ev late"><div class="date">≈ 9 janv. 2020</div><div class="who">WHO</div><div class="ptrow"><span class="pt"></span></div><div class="what">Déclaration publique de l’Organisation mondiale de la santé.</div></div>
+      </div>
+      <div class="gap-badge"><b>≈ 9–10 jours</b> d’avance grâce à la veille automatisée en sources ouvertes</div>
+    </div>
+    <div class="counter r" style="--i:3">
+      <div class="lbl">CONTRE-EXEMPLE</div>
+      <h3>Google Flu Trends</h3>
+      <p>Prédisait la grippe à partir des recherches Google — puis a dérivé.</p>
+      <div class="big">&gt;50 %</div>
+      <p>de surestimation de la grippe aux États-Unis lors de la saison 2012–13.</p>
+      <div class="lesson"><b>Leçon&nbsp;:</b> le Big Data a besoin d’experts humains et de validation — le volume n’est pas la vérité.</div>
+    </div>
+  </div>
+  <div class="foot"><span class="src">Sources&nbsp;: <a href="https://www.cnbc.com/2020/03/03/bluedot-used-artificial-intelligence-to-predict-coronavirus-spread.html">CNBC</a> · <a href="https://www.hoover.org/research/open-source-early-warning-covid-19-outbreak">Hoover Institution</a> · <a href="https://dash.harvard.edu/handle/1/12016836">Lazer et al., Science 2014</a>. Le système de veille épidémique EIOS 2.0 de l’OMS a été lancé en oct. 2025.</span><span class="pg">14</span></div>
+  <aside class="notes">Succès et échec côte à côte. La veille automatisée a donné plus d’une semaine d’avance&nbsp;; Google Flu Trends montre ce qui arrive quand personne ne confronte le modèle à la réalité.</aside>
+</section>
+
+<!-- ===================== 15 · MARKET ===================== -->
+<section class="slide">
+  <div class="kicker r" style="--i:0"><span class="num">05</span><span class="bar"></span>Le marché</div>
+  <h2 class="r" style="--i:1">Un marché en route vers <em>1 000 milliards $</em></h2>
+  <div class="market">
+    <div class="chart-wrap r" style="--i:2" id="mkt">
+      <div class="small" style="font-weight:600;color:var(--ink-2);margin-bottom:6px">Marché du Big Data analytics, en milliards USD</div>
+      <svg viewBox="0 0 720 470" width="720" height="470" role="img" aria-label="Diagramme en barres&nbsp;: 394,7 milliards de dollars en 2025, 447,7 en 2026, prévision de 1 176,6 en 2034">
+        <g stroke="#E3DED2" stroke-width="1">
+          <line x1="70" x2="700" y1="410" y2="410" stroke="#B9B2A2"/>
+          <line x1="70" x2="700" y1="317" y2="317"/>
+          <line x1="70" x2="700" y1="223" y2="223"/>
+          <line x1="70" x2="700" y1="130" y2="130"/>
+          <line x1="70" x2="700" y1="37" y2="37"/>
+        </g>
+        <g font-size="14" fill="#7B8191" text-anchor="end">
+          <text x="58" y="415">0</text><text x="58" y="322">300</text><text x="58" y="228">600</text><text x="58" y="135">900</text><text x="58" y="42">1 200</text>
+        </g>
+        <!-- scale: 1200 -> 373px&nbsp;; y0=410 -->
+        <!-- 2025: 394.7 -> 122.7&nbsp;; 2026: 447.7 -> 139.2&nbsp;; 2034: 1176.6 -> 365.7 -->
+        <path class="bar-hit" data-tip="<b>2025</b> · 394,7 Md USD" d="M120 410 V291.3 a4 4 0 0 1 4 -4 H236 a4 4 0 0 1 4 4 V410 Z" fill="#2F5BD3"/>
+        <path class="bar-hit" data-tip="<b>2026</b> · 447,7 Md USD (estimation)" d="M300 410 V274.8 a4 4 0 0 1 4 -4 H416 a4 4 0 0 1 4 4 V410 Z" fill="#2F5BD3"/>
+        <path class="bar-hit" data-tip="<b>2034</b> · 1 176,6 Md USD (prévision, TCAC 12,8 %)" d="M500 410 V48.3 a4 4 0 0 1 4 -4 H616 a4 4 0 0 1 4 4 V410 Z" fill="url(#hatch)" stroke="#2F5BD3" stroke-width="2"/>
+        <g font-weight="650" font-size="20" fill="#151A23" text-anchor="middle">
+          <text x="180" y="276">394,7</text><text x="360" y="259">447,7</text><text x="560" y="32" font-size="22">1 176,6</text>
+        </g>
+        <g font-size="16" fill="#454C5B" text-anchor="middle">
+          <text x="180" y="438">2025</text><text x="360" y="438">2026</text><text x="560" y="438">2034 · prévision</text>
+        </g>
+      </svg>
+      <div class="tip" id="tip"></div>
+    </div>
+    <div class="stats">
+      <div class="stat r" style="--i:3"><div class="d"><b>Outils de veille médias</b>2024, six cabinets d’études</div><div class="n">4,7–5,6<small> Md$</small></div></div>
+      <div class="stat r" style="--i:4"><div class="d"><b>Social media listening</b>2025, ~9 % de croissance par an</div><div class="n">7,2–10,9<small> Md$</small></div></div>
+      <div class="stat r" style="--i:5"><div class="d"><b>Données alternatives (hedge funds)</b>dépenses 2025, +17 % en un an</div><div class="n">2,8<small> Md$</small></div></div>
+      <p class="small r" style="--i:6">Les estimations varient beaucoup selon les cabinets, car chacun définit le marché à sa façon — citez des fourchettes, pas un chiffre unique.</p>
+    </div>
+  </div>
+  <div class="foot"><span class="src">Sources&nbsp;: <a href="https://www.fortunebusinessinsights.com/big-data-technology-market-106179">Fortune Business Insights</a> (barre hachurée = prévision) · Fortune BI, Grand View, Polaris (veille médias) · Mordor, Technavio (listening) · Neudata via Business Insider (données alternatives).</span><span class="pg">15</span></div>
+  <aside class="notes">Survoler les barres pour voir les valeurs. La barre hachurée est une prévision, pas un fait. Souligner que les études de marché divergent — un bon exercice d’esprit critique pour la veille elle-même.</aside>
+</section>
+
+<!-- ===================== 16 · TRENDS ===================== -->
+<section class="slide">
+  <div class="kicker r" style="--i:0"><span class="num">05</span><span class="bar"></span>Tendances 2025–2026</div>
+  <h2 class="r" style="--i:1">Six forces qui <em>transforment</em> la veille</h2>
+  <div class="grid trends">
+    <div class="card r" style="--i:2"><div class="ico"><svg><use href="#i-spark"/></svg></div><h3>Recherche approfondie par IA</h3><p>Des assistants lisent des dizaines de sources et rédigent une synthèse sourcée.</p><div class="fact"><b>2 fév. 2025&nbsp;:</b> OpenAI lance «&nbsp;deep research&nbsp;»&nbsp;; Gemini et Perplexity suivent.</div></div>
+    <div class="card r" style="--i:3"><div class="ico"><svg><use href="#i-users"/></svg></div><h3>Les agents IA décident</h3><p>Les agents ne se contentent plus de rapporter — ils déclenchent des actions.</p><div class="fact"><b>Gartner&nbsp;:</b> d’ici 2027, la moitié des décisions métier augmentées ou automatisées par des agents IA.</div></div>
+    <div class="card r" style="--i:4"><div class="ico"><svg><use href="#i-merge"/></svg></div><h3>Consolidation</h3><p>Quelques suites géantes rachètent les spécialistes.</p><div class="fact"><b>Rachats&nbsp;:</b> Cision–Brandwatch (2021), Hootsuite–Talkwalker (2024), Adobe–Semrush (2026).</div></div>
+    <div class="card r" style="--i:5"><div class="ico"><svg><use href="#i-lock"/></svg></div><h3>Accès aux données restreint</h3><p>Les plateformes sociales verrouillent ou font payer leurs données.</p><div class="fact"><b>2024–25&nbsp;:</b> CrowdTangle fermé, X passe au paiement à l’usage, Reddit exige une autorisation.</div></div>
+    <div class="card r" style="--i:6"><div class="ico"><svg><use href="#i-laptop"/></svg></div><h3>Small data, gros outils</h3><p>Des moteurs mono-machine remplacent les clusters pour beaucoup de tâches.</p><div class="fact"><b>DuckDB &amp; Polars&nbsp;:</b> analyser des gigaoctets sur un portable, sans Hadoop.</div></div>
+    <div class="card r" style="--i:7"><div class="ico"><svg><use href="#i-globe"/></svg></div><h3>Souveraineté &amp; coût</h3><p>Où la donnée est hébergée — et combien elle coûte — compte désormais.</p><div class="fact"><b>Flexera 2025&nbsp;:</b> ~27 % des dépenses cloud sont gaspillées. L’Europe pousse le cloud souverain.</div></div>
+  </div>
+  <div class="foot"><span class="src">Sources&nbsp;: OpenAI (fév. 2025) · <a href="https://www.gartner.com/en/newsroom">Gartner newsroom</a> (juin 2025) · Flexera State of the Cloud 2025 · annonces des éditeurs.</span><span class="pg">16</span></div>
+  <aside class="notes">Deux grands basculements&nbsp;: l’IA automatise la collecte et la première synthèse, tandis que l’accès aux données devient plus difficile et plus cher. Le rôle humain se déplace vers la formulation des questions et la validation.</aside>
+</section>
+
+<!-- ===================== 17 · ETHICS & CHALLENGES ===================== -->
+<section class="slide">
+  <div class="kicker r" style="--i:0"><span class="num">06</span><span class="bar"></span>Limites &amp; éthique</div>
+  <h2 class="r" style="--i:1">Collecter plus ≠ <em>savoir plus</em></h2>
+  <div class="grid ethics">
+    <div class="card r" style="--i:2"><div class="ico"><svg><use href="#i-alert"/></svg></div><div><h3>Véracité</h3><ul><li>Fake news, bots et doublons polluent le flux</li><li>Toujours évaluer la source et recouper</li></ul></div></div>
+    <div class="card r" style="--i:3"><div class="ico"><svg><use href="#i-coin"/></svg></div><div><h3>Coût &amp; compétences</h3><ul><li>Serveurs, licences et API payantes s’additionnent vite</li><li>Data engineers et analystes sont rares</li></ul></div></div>
+    <div class="card r" style="--i:4"><div class="ico"><svg><use href="#i-shield"/></svg></div><div><h3>Vie privée &amp; droit</h3><ul><li>Scraper des données personnelles exige une base légale</li><li>Respecter robots.txt, exclure les profils privés (CNIL, juin 2025)</li></ul>
+      <div class="law"><span class="tag ghost">RGPD (UE)</span><span class="tag ghost">Loi 18-07 (Algérie, 2018)</span><span class="tag ghost">AI Act (UE)</span></div></div></div>
+    <div class="card r" style="--i:5"><div class="ico"><svg><use href="#i-scale"/></svg></div><div><h3>Biais &amp; éthique</h3><ul><li>Les algorithmes amplifient ce qui fait du bruit, pas ce qui est vrai</li><li>L’OSINT peut glisser vers la surveillance d’individus</li></ul></div></div>
+  </div>
+  <div class="foot"><span class="src">Sources&nbsp;: recommandations de la CNIL sur le moissonnage (19 juin 2025) · Règlement (UE) 2016/679 · loi algérienne 18-07 sur la protection des données personnelles · AI Act (Règlement (UE) 2024/1689).</span><span class="pg">17</span></div>
+  <aside class="notes">La veille Big Data est puissante mais pas neutre. Rappeler le cadre légal&nbsp;: le RGPD en Europe et la loi 18-07 en Algérie&nbsp;; tous deux exigent une base légale et la proportionnalité pour collecter des données personnelles.</aside>
+</section>
+
+<!-- ===================== 18 · CONCLUSION ===================== -->
+<section class="slide dark">
+  <div class="kicker r" style="--i:0"><span class="num">06</span><span class="bar"></span>Conclusion &amp; perspectives</div>
+  <h2 class="r" style="--i:1">Les outils collectent. <em>Les humains décident.</em></h2>
+  <div class="concl">
+    <div class="take">
+      <div class="t r" style="--i:2"><div class="n">1</div><div><h3>La veille est devenue un pipeline</h3><p>Collecter → stocker → analyser → visualiser, en continu.</p></div></div>
+      <div class="t r" style="--i:3"><div class="n">2</div><div><h3>Choisir la stack selon le besoin</h3><p>Open source pour la maîtrise, SaaS pour la rapidité — pas de gagnant universel.</p></div></div>
+      <div class="t r" style="--i:4"><div class="n">3</div><div><h3>Le jugement reste la ressource rare</h3><p>Poser les questions et valider les signaux restent des tâches humaines.</p></div></div>
+    </div>
+    <div style="display:flex;flex-direction:column">
+      <div class="small r" style="--i:3;color:var(--on-night-2);font-weight:600;margin-bottom:14px">Perspectives</div>
+      <div class="next">
+        <div class="card r" style="--i:4"><div class="ico"><svg><use href="#i-doc"/></svg></div><div><b>Résumés générés par LLM</b><span>Synthèse quotidienne des changements, avec sources</span></div></div>
+        <div class="card r" style="--i:5"><div class="ico"><svg><use href="#i-bell"/></svg></div><div><b>Alertes en temps réel</b><span>Envoyer les pics par e-mail ou sur Discord</span></div></div>
+        <div class="card r" style="--i:6"><div class="ico"><svg><use href="#i-globe"/></svg></div><div><b>Hébergement souverain</b><span>Garder les données sensibles sous droit local</span></div></div>
+      </div>
+      <div class="thanks r" style="--i:7">Merci. <em>Des questions&nbsp;?</em></div>
+    </div>
+  </div>
+  <div class="foot"><span>Veille &amp; Big Data · ENVS 2026–2027</span><span class="pg">18</span></div>
+  <aside class="notes">Conclure sur les trois messages clés, puis les perspectives. Inviter aux questions.</aside>
+</section>
+
+</div>
+</div>
+
+<div class="chrome"><div class="prog" id="prog"></div></div>
+<div class="navbtns"><button id="prev" aria-label="Diapositive précédente">‹</button><button id="next" aria-label="Diapositive suivante">›</button><button id="fs" aria-label="Plein écran">⤢</button></div>
+<div class="help">← → naviguer · F plein écran · N notes de l’orateur · Ctrl+P export PDF</div>
+<div class="notes-panel" id="notes"><b>NOTES DE L’ORATEUR</b><span id="notesText"></span></div>
+
+<script>
+(function(){
+  const deck = document.getElementById('deck');
+  const slides = [...deck.querySelectorAll('.slide')];
+  const prog = document.getElementById('prog');
+  const notes = document.getElementById('notes');
+  const notesText = document.getElementById('notesText');
+  let cur = 0;
+
+  function fit(){
+    const s = Math.min(innerWidth/1600, innerHeight/900);
+    deck.style.transform = 'translate(-50%,-50%) scale(' + s + ')';
+  }
+  function show(n){
+    n = Math.max(0, Math.min(slides.length-1, n));
+    slides[cur].classList.remove('active');
+    cur = n;
+    slides[cur].classList.add('active');
+    prog.style.width = ((cur+1)/slides.length*100) + '%';
+    const a = slides[cur].querySelector('aside.notes');
+    notesText.textContent = a ? a.textContent : '';
+    if (location.hash !== '#' + (cur+1)) history.replaceState(null, '', '#' + (cur+1));
+  }
+  function fromHash(){
+    const n = parseInt(location.hash.slice(1), 10);
+    return isNaN(n) ? 0 : n-1;
+  }
+
+  addEventListener('resize', fit);
+  addEventListener('hashchange', () => show(fromHash()));
+  addEventListener('keydown', e => {
+    if (['ArrowRight','PageDown',' ','Enter'].includes(e.key)) { e.preventDefault(); show(cur+1); }
+    else if (['ArrowLeft','PageUp','Backspace'].includes(e.key)) { e.preventDefault(); show(cur-1); }
+    else if (e.key === 'Home') show(0);
+    else if (e.key === 'End') show(slides.length-1);
+    else if (e.key === 'f' || e.key === 'F') toggleFs();
+    else if (e.key === 'n' || e.key === 'N') notes.classList.toggle('show');
+  });
+  function toggleFs(){
+    if (!document.fullscreenElement) document.documentElement.requestFullscreen?.();
+    else document.exitFullscreen?.();
+  }
+  document.getElementById('prev').onclick = () => show(cur-1);
+  document.getElementById('next').onclick = () => show(cur+1);
+  document.getElementById('fs').onclick = toggleFs;
+
+  // touch swipe
+  let tx = null;
+  addEventListener('touchstart', e => { tx = e.touches[0].clientX; }, {passive:true});
+  addEventListener('touchend', e => {
+    if (tx === null) return;
+    const dx = e.changedTouches[0].clientX - tx;
+    if (Math.abs(dx) > 50) show(cur + (dx < 0 ? 1 : -1));
+    tx = null;
+  });
+
+  // chart tooltip
+  const wrap = document.getElementById('mkt');
+  const tip = document.getElementById('tip');
+  wrap.querySelectorAll('.bar-hit').forEach(b => {
+    b.addEventListener('mouseenter', () => { tip.innerHTML = b.dataset.tip; tip.style.opacity = 1; });
+    b.addEventListener('mousemove', e => {
+      const r = wrap.getBoundingClientRect();
+      const s = r.width / wrap.offsetWidth;
+      tip.style.left = ((e.clientX - r.left)/s) + 'px';
+      tip.style.top = ((e.clientY - r.top)/s) + 'px';
+    });
+    b.addEventListener('mouseleave', () => { tip.style.opacity = 0; });
+  });
+
+  fit();
+  cur = fromHash();
+  slides[cur] && slides[cur].classList.add('active');
+  show(cur);
+})();
+</script>
+</body>
+</html>
